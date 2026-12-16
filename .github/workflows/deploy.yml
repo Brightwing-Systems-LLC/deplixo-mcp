@@ -9,20 +9,35 @@ concurrency:
   group: prod-deploy
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
   deploy:
     name: Deploy
-    runs-on: self-hosted
+    # GitHub-hosted on purpose: this repo is public, and the prod box's self-hosted
+    # runner must never take jobs from a public repo (a fork PR would run as root on prod).
+    runs-on: ubuntu-latest
     if: ${{ github.ref == 'refs/heads/main' }}
 
     steps:
+      - name: Configure SSH
+        shell: bash
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY_BWS_PROD }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          # Pinned prod host key (SHA256:wRHKxPa6OTgoqedghn+UNCjF6csveSWfVFsA2fjU7+U).
+          echo 'bws-prod ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPPIrGd36B9Lu+tYRLZQSPaQcHbXDsCwDrqrOEL43RzW' > ~/.ssh/known_hosts
+
       - name: Run prod-deploy
         shell: bash
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST_BWS_PROD }}
+          SSH_USER: ${{ secrets.SSH_USER_BWS_PROD }}
         run: |
-          sudo bash -c 'cd /root/apps/deplixo-mcp && git pull origin main && just prod-deploy'
-
-      - name: Compose status
-        if: always()
-        shell: bash
-        run: |
-          sudo docker compose -p deplixomcp ps
+          ssh -i ~/.ssh/id_deploy -o HostKeyAlias=bws-prod -o StrictHostKeyChecking=yes -o BatchMode=yes \
+            "$SSH_USER@$SSH_HOST" \
+            'cd /root/apps/deplixo-mcp && git pull origin main && just prod-deploy && docker compose -p deplixomcp ps'
