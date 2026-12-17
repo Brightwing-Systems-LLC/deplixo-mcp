@@ -40,4 +40,4 @@ jobs:
         run: |
           ssh -i ~/.ssh/id_deploy -o HostKeyAlias=bws-prod -o StrictHostKeyChecking=yes -o BatchMode=yes \
             "$SSH_USER@$SSH_HOST" \
-            'cd /root/apps/deplixo-mcp && git pull origin main && just prod-deploy && docker compose -p deplixomcp ps'
+            'cd /root/apps/deplixo-mcp && git pull origin main && just prod-deploy && docker compose -p deplixo-mcp ps'
